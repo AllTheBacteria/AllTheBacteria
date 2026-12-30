@@ -6,7 +6,6 @@ analytical queries and reduced storage.
 ## Requirements
 
 - Python 3.10+
-- pandas
 - pyarrow
 
 ## Usage
@@ -44,9 +43,19 @@ python sqlite_to_parquet.py metadata/atb.metadata.202505.sqlite \
 
 ## How it works
 
-1. Samples rows from each table to detect column types (integer, float, or
-   string). SQLite allows mixed types in a single column, so sampling avoids
-   incorrect type inference.
-2. Reads data in chunks to keep memory usage bounded.
+1. Samples rows directly from SQLite to detect column types (`int64`, `float64`,
+   `large_string`, or `large_binary`) without float upcasting or stripping
+   leading zeros from string identifiers.
+2. Reads and writes data in chunks to keep memory usage bounded. If a later
+   chunk contains values incompatible with the sampled numeric type (e.g., rare
+   semicolon-separated strings outside the sample), the column type is widened
+   automatically and the table is re-exported cleanly with no silent `NULL`
+   coercion.
 3. Writes Parquet files with the chosen compression codec (zstd by default).
 4. Verifies row counts match between source and output.
+
+## Testing
+
+```bash
+pytest reproducibility/sqlite_to_parquet/test_sqlite_to_parquet.py
+```
